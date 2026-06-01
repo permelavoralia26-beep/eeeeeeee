@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="it" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FotoMercato — Dashboard Venditore</title>
+
+  <!-- Tailwind CSS CDN (production: use CLI build) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50:'#eef2ff', 100:'#e0e7ff', 500:'#6366f1', 600:'#4f46e5', 700:'#4338ca' },
+            success: '#10b981',
+            warning: '#f59e0b',
+            danger:  '#ef4444'
+          },
+          fontFamily: { sans: ['Inter','system-ui','sans-serif'] }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Custom styles -->
+  <link rel="stylesheet" href="styles/grandma.css" />
+
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .drag-over { border-color: #6366f1 !important; background: #eef2ff !important; }
+    .photo-card:hover .photo-overlay { opacity: 1; }
+    .photo-overlay { transition: opacity 0.2s; }
+    .skeleton { background: linear-gradient(90deg,#f0f0f0 25%,#e0e0e0 50%,#f0f0f0 75%); background-size: 200%; animation: shimmer 1.4s infinite; }
+    @keyframes shimmer { from{background-position:200% 0} to{background-position:-200% 0} }
+    .tab-active { border-bottom: 3px solid #6366f1; color: #4f46e5; font-weight: 700; }
+    .stat-card { transition: transform 0.15s, box-shadow 0.15s; }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(99,102,241,0.15); }
+    #toast-container { position: fixed; top: 1.5rem; right: 1.5rem; z-index: 9999; display: flex; flex-direction: column; gap: 0.5rem; }
+  </style>
+</head>
+
+<body class="bg-gray-50 min-h-screen">
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     TOAST CONTAINER
+════════════════════════════════════════════════════════════════════ -->
+<div id="toast-container"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     TOP NAV
+════════════════════════════════════════════════════════════════════ -->
+<nav class="bg-white border-b border-gray-200 sticky top-0 z-50">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+
+      <!-- Logo -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-gradient-to-br from-brand-500 to-purple-600 rounded-xl flex items-center justify-center">
+          <span class="text-white text-lg font-black">F</span>
+        </div>
+        <span class="text-xl font-black text-gray-900 gm-text-lg">FotoMercato</span>
+      </div>
+
+      <!-- Nav items (hidden on mobile) -->
+      <div class="hidden md:flex items-center gap-6 gm-hide">
+        <a href="#" class="text-sm font-medium text-brand-600">Dashboard</a>
+        <a href="#" class="text-sm font-medium text-gray-500 hover:text-gray-900">Le mie Foto</a>
+        <a href="#" class="text-sm font-medium text-gray-500 hover:text-gray-900">Ordini</a>
+        <a href="#" class="text-sm font-medium text-gray-500 hover:text-gray-900">Statistiche</a>
+      </div>
+
+      <!-- Right controls -->
+      <div class="flex items-center gap-3">
+
+        <!-- Grandma Mode Toggle -->
+        <div class="flex items-center gap-2 bg-purple-50 border border-purple-200 rounded-full px-3 py-1.5 cursor-pointer hover:bg-purple-100 transition-colors"
+             onclick="toggleGrandmaMode()" id="gm-toggle" title="Attiva/Disattiva Modalità Nonna">
+          <span class="text-base" aria-hidden="true">👵</span>
+          <span class="text-xs font-semibold text-purple-700 gm-text-sm" id="gm-label">Modalità Nonna</span>
+          <div class="relative w-10 h-5 ml-1">
+            <div id="gm-track" class="w-10 h-5 bg-gray-300 rounded-full transition-colors duration-200"></div>
+            <div id="gm-thumb" class="absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform duration-200"></div>
+          </div>
+        </div>
+
+        <!-- Notifications -->
+        <button class="relative p-2 text-gray-500 hover:text-gray-900 gm-btn gm-hide rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.437L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+        </button>
+
+        <!-- Avatar -->
+        <div class="w-9 h-9 rounded-full bg-gradient-to-br from-orange-400 to-pink-500 flex items-center justify-center cursor-pointer" title="Profilo">
+          <span class="text-white text-sm font-bold">M</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     GRANDMA MODE BANNER (visible only when active)
+════════════════════════════════════════════════════════════════════ -->
+<div id="gm-banner" class="hidden bg-purple-600 text-white py-3 px-4 text-center">
+  <span class="text-lg font-bold">👵 Modalità Nonna Attiva</span>
+  <span class="ml-3 text-purple-200 text-sm">Tutto più grande e semplice per te!</span>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     MAIN CONTENT
+════════════════════════════════════════════════════════════════════ -->
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+  <!-- Welcome Header -->
+  <div class="mb-8">
+    <h1 class="text-3xl font-black text-gray-900 gm-text-2xl">Ciao, Maria! 👋</h1>
+    <p class="text-gray-500 mt-1 gm-text-base">Bentornata nella tua dashboard. Oggi hai <strong class="text-brand-600">3 nuove vendite</strong>!</p>
+  </div>
+
+  <!-- ── STAT CARDS ──────────────────────────────────────────────────── -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+
+    <div class="stat-card bg-white rounded-2xl p-5 border border-gray-100 shadow-sm gm-card">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-3xl">💰</span>
+        <span class="text-xs font-semibold text-green-600 bg-green-50 px-2 py-1 rounded-full gm-text-sm">+12%</span>
+      </div>
+      <div class="text-2xl font-black text-gray-900 gm-text-xl" id="stat-balance">€47,85</div>
+      <div class="text-sm text-gray-500 mt-1 gm-text-base">Saldo Wallet</div>
+    </div>
+
+    <div class="stat-card bg-white rounded-2xl p-5 border border-gray-100 shadow-sm gm-card">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-3xl">🛍️</span>
+        <span class="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded-full gm-text-sm">Totale</span>
+      </div>
+      <div class="text-2xl font-black text-gray-900 gm-text-xl">104,84€</div>
+      <div class="text-sm text-gray-500 mt-1 gm-text-base">Guadagnato</div>
+    </div>
+
+    <div class="stat-card bg-white rounded-2xl p-5 border border-gray-100 shadow-sm gm-card">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-3xl">📸</span>
+        <span class="text-xs font-semibold text-purple-600 bg-purple-50 px-2 py-1 rounded-full gm-text-sm">Attive</span>
+      </div>
+      <div class="text-2xl font-black text-gray-900 gm-text-xl">12</div>
+      <div class="text-sm text-gray-500 mt-1 gm-text-base">Foto Pubblicate</div>
+    </div>
+
+    <div class="stat-card bg-white rounded-2xl p-5 border border-gray-100 shadow-sm gm-card">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-3xl">⭐</span>
+        <span class="text-xs font-semibold text-yellow-600 bg-yellow-50 px-2 py-1 rounded-full gm-text-sm">Media</span>
+      </div>
+      <div class="text-2xl font-black text-gray-900 gm-text-xl">4.9</div>
+      <div class="text-sm text-gray-500 mt-1 gm-text-base">Valutazione</div>
+    </div>
+  </div>
+
+  <!-- ── TABS ────────────────────────────────────────────────────────── -->
+  <div class="border-b border-gray-200 mb-8">
+    <div class="flex gap-1 gm-show-flex" style="display:flex">
+      <button onclick="switchTab('upload')"   id="tab-upload"   class="tab-btn tab-active   px-5 py-3 text-sm font-medium transition-colors gm-text-base gm-btn">📤 Carica Foto</button>
+      <button onclick="switchTab('gallery')"  id="tab-gallery"  class="tab-btn               px-5 py-3 text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors gm-text-base gm-btn">🖼️ Le mie Foto</button>
+      <button onclick="switchTab('wallet')"   id="tab-wallet"   class="tab-btn               px-5 py-3 text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors gm-text-base gm-btn">💳 Wallet</button>
+      <button onclick="switchTab('orders')"   id="tab-orders"   class="tab-btn               px-5 py-3 text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors gm-text-base gm-btn">📦 Ordini</button>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       TAB: CARICA FOTO
+  ═════════════════════════════════════════════════════════════════ -->
+  <div id="panel-upload" class="tab-panel">
+
+    <div class="grid lg:grid-cols-2 gap-8">
+
+      <!-- LEFT: Upload Zone + AI Controls -->
+      <div class="space-y-6">
+
+        <!-- Drop Zone -->
+        <div id="drop-zone"
+             class="relative border-2 border-dashed border-gray-300 rounded-2xl p-8 text-center cursor-pointer hover:border-brand-500 hover:bg-brand-50 transition-all group gm-card"
+             onclick="document.getElementById('file-input').click()"
+             ondragover="handleDragOver(event)"
+             ondragleave="handleDragLeave(event)"
+             ondrop="handleDrop(event)">
+
+          <input type="file" id="file-input" accept="image/*" class="hidden" onchange="handleFileSelect(event)" />
+
+          <!-- Empty state -->
+          <div id="drop-empty">
+            <div class="text-6xl mb-4 group-hover:scale-110 transition-transform">📷</div>
+            <p class="text-xl font-bold text-gray-700 gm-text-xl">Trascina qui la tua foto</p>
+            <p class="text-gray-400 mt-2 gm-text-base">oppure clicca per selezionarla</p>
+            <p class="text-xs text-gray-300 mt-3 gm-text-sm">JPG, PNG, TIFF, RAW fino a 50MB</p>
+          </div>
+
+          <!-- Preview (hidden until file loaded) -->
+          <div id="drop-preview" class="hidden">
+            <div class="relative inline-block">
+              <img id="preview-img" src="" alt="Anteprima" class="max-h-48 rounded-xl mx-auto shadow-lg" />
+              <div class="absolute inset-0 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity bg-black/40 rounded-xl">
+                <button onclick="resetUpload(event)" class="bg-white text-gray-900 text-sm font-bold px-4 py-2 rounded-lg shadow gm-btn">Cambia foto</button>
+              </div>
+            </div>
+            <div id="watermark-badge" class="hidden mt-3 inline-flex items-center gap-2 bg-green-100 text-green-700 text-xs font-semibold px-3 py-1.5 rounded-full gm-text-sm">
+              🔒 Watermark automatico applicato
+            </div>
+          </div>
+
+          <!-- AI Processing overlay -->
+          <div id="ai-analyzing" class="hidden">
+            <div class="flex flex-col items-center gap-4">
+              <div class="w-16 h-16 rounded-full bg-brand-100 flex items-center justify-center">
+                <svg class="w-8 h-8 text-brand-500 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                </svg>
+              </div>
+              <div>
+                <p class="font-bold text-gray-700 gm-text-lg" id="ai-status-text">L'AI sta analizzando la tua foto...</p>
+                <div class="w-64 h-2 bg-gray-200 rounded-full mt-3 mx-auto overflow-hidden">
+                  <div id="ai-progress" class="h-2 bg-gradient-to-r from-brand-500 to-purple-500 rounded-full w-0 transition-all duration-300 progress-animated"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VOCAL INPUT SECTION -->
+        <div class="bg-gradient-to-br from-orange-50 to-pink-50 border-2 border-orange-200 rounded-2xl p-6 gm-card">
+          <div class="flex items-start gap-4">
+            <div class="flex-1">
+              <h3 class="font-bold text-gray-900 gm-text-lg">🎤 Descrivi con la Voce</h3>
+              <p class="text-sm text-gray-500 mt-1 gm-text-base">Premi il pulsante e racconta la tua foto — l'AI farà il resto!</p>
+            </div>
+          </div>
+
+          <!-- Mic Button -->
+          <div class="flex flex-col items-center mt-5 gap-4">
+            <button id="mic-btn"
+                    onclick="toggleRecording()"
+                    class="gm-btn btn-ripple w-24 h-24 rounded-full bg-red-500 hover:bg-red-600 text-white shadow-lg flex items-center justify-center transition-all text-4xl"
+                    aria-label="Registra messaggio vocale">
+              🎤
+            </button>
+            <div id="mic-status" class="text-sm text-gray-500 gm-text-base font-medium">Premi per parlare</div>
+
+            <!-- Live transcript -->
+            <div id="transcript-box" class="hidden w-full bg-white border-2 border-orange-200 rounded-xl p-4 min-h-[3rem] gm-card">
+              <p class="text-sm text-gray-600 italic gm-text-base" id="transcript-text"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Result Banner (shown after analysis) -->
+        <div id="ai-result-banner" class="hidden bg-green-50 border-2 border-green-200 rounded-2xl p-5 gm-card">
+          <div class="flex items-center gap-3 mb-3">
+            <span class="text-2xl">✨</span>
+            <div>
+              <h3 class="font-bold text-green-800 gm-text-lg">L'AI ha compilato tutto!</h3>
+              <p class="text-sm text-green-600 gm-text-base">Controlla e modifica se vuoi, poi pubblica.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-semibold text-green-700 gm-text-base">Confidenza AI:</span>
+            <div class="flex-1 h-2 bg-green-200 rounded-full overflow-hidden">
+              <div id="confidence-bar" class="h-2 bg-green-500 rounded-full transition-all" style="width:87%"></div>
+            </div>
+            <span id="confidence-pct" class="text-sm font-bold text-green-700 gm-text-base">87%</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT: Metadata Form -->
+      <div class="space-y-5">
+
+        <h2 class="text-xl font-black text-gray-900 gm-text-xl">Dettagli della Foto</h2>
+
+        <!-- Title -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2 gm-text-base" for="photo-title">
+            Titolo <span class="text-red-400">*</span>
+          </label>
+          <input id="photo-title" type="text"
+                 placeholder="Es: Tramonto sul lago di Como"
+                 class="gm-input w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 transition gm-text-base" />
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2 gm-text-base" for="photo-desc">Descrizione</label>
+          <textarea id="photo-desc" rows="3"
+                    placeholder="Descrivi la foto: soggetto, luogo, atmosfera..."
+                    class="gm-input w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 transition resize-none gm-text-base"></textarea>
+          <div class="flex justify-between mt-1">
+            <span class="text-xs text-gray-400 gm-text-sm">Ottimizzata SEO dall'AI</span>
+            <span id="desc-lang-badge" class="hidden text-xs font-semibold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full gm-text-sm">IT → EN auto-tradotto</span>
+          </div>
+        </div>
+
+        <!-- Category + Tags row -->
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2 gm-text-base" for="photo-cat">Categoria</label>
+            <select id="photo-cat" class="gm-input w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 transition gm-text-base appearance-none">
+              <option value="">Seleziona...</option>
+              <option>Natura & Animali</option>
+              <option>Paesaggi & Natura</option>
+              <option>Architettura & Città</option>
+              <option>Cibo & Cucina</option>
+              <option>Ritratti & Persone</option>
+              <option>Viaggi & Avventura</option>
+              <option>Arte & Creatività</option>
+              <option>Sport & Azione</option>
+              <option>Astratto & Macro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-2 gm-text-base">Licenza</label>
+            <select id="photo-license" class="gm-input w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 transition gm-text-base appearance-none">
+              <option value="personal">Uso Personale</option>
+              <option value="commercial">Uso Commerciale</option>
+              <option value="extended">Licenza Estesa</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Tags chips -->
+        <div>
+          <label class="block text-sm font-semibold text-gray-700 mb-2 gm-text-base">Tag (generati dall'AI)</label>
+          <div id="tags-container" class="flex flex-wrap gap-2 min-h-[2.5rem] p-2 border-2 border-gray-200 rounded-xl bg-white">
+            <span class="text-xs text-gray-400 self-center px-1 gm-text-sm" id="tags-placeholder">I tag appariranno qui dopo l'analisi AI...</span>
+          </div>
+        </div>
+
+        <!-- Price Section -->
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-5 gm-card">
+          <h3 class="font-bold text-amber-900 mb-4 gm-text-lg">💰 Imposta il Prezzo</h3>
+
+          <!-- Suggested Price -->
+          <div id="price-suggestion" class="hidden mb-4 flex items-center gap-3 bg-white rounded-xl p-3 border border-amber-200">
+            <span class="text-2xl">🤖</span>
+            <div class="flex-1">
+              <p class="text-xs font-semibold text-gray-500 gm-text-sm">Prezzo suggerito dall'AI</p>
+              <p id="suggestion-text" class="text-sm text-gray-700 gm-text-base mt-0.5"></p>
+            </div>
+            <button onclick="acceptSuggestedPrice()" class="gm-btn bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-2 rounded-lg transition gm-text-sm">Usa questo</button>
+          </div>
+
+          <!-- Digital Price -->
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-2 gm-text-base">Prezzo File Digitale</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-bold gm-text-base">€</span>
+                <input id="price-digital" type="number" min="0.99" step="0.5" value=""
+                       placeholder="4,99"
+                       class="gm-input w-full border-2 border-gray-200 rounded-xl pl-8 pr-4 py-3 text-sm focus:outline-none focus:border-brand-500 transition gm-text-base" />
+              </div>
+              <p class="text-xs text-gray-400 mt-1 gm-text-sm">Tu ricevi: <span id="seller-cut" class="font-semibold text-green-600">€0,00</span> (85%)</p>
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-2 gm-text-base">Stampa (30×40 cm)</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 font-bold gm-text-base">€</span>
+                <input id="price-print" type="number" min="9.99" step="1" value=""
+                       placeholder="24,99"
+                       class="gm-input w-full border-2 border-gray-200 rounded-xl pl-8 pr-4 py-3 text-sm focus:outline-none focus:border-brand-500 transition gm-text-base" />
+              </div>
+              <p class="text-xs text-gray-400 mt-1 gm-text-sm">Disponibile con stampa</p>
+            </div>
+          </div>
+
+          <!-- Print toggle -->
+          <label class="flex items-center gap-3 mt-4 cursor-pointer">
+            <div class="relative">
+              <input type="checkbox" id="print-toggle" class="sr-only" onchange="togglePrint(this)" />
+              <div class="w-11 h-6 bg-gray-300 rounded-full transition-colors" id="print-track"></div>
+              <div class="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform" id="print-thumb"></div>
+            </div>
+            <span class="text-sm font-semibold text-gray-700 gm-text-base">Offri anche la stampa fisica 🖨️</span>
+          </label>
+        </div>
+
+        <!-- Publish Button -->
+        <button id="publish-btn"
+                onclick="publishPhoto()"
+                class="gm-btn btn-ripple w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-4 px-8 rounded-2xl text-base transition-all shadow-lg hover:shadow-brand-500/30 disabled:opacity-50 disabled:cursor-not-allowed gm-text-lg"
+                disabled>
+          <span id="publish-text">📤 Pubblica la Foto</span>
+        </button>
+
+        <p class="text-xs text-gray-400 text-center gm-text-sm">
+          Pubblicando accetti i <a href="#" class="underline text-brand-500">Termini di Servizio</a>.
+          Le foto vengono protette da watermark automatico.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       TAB: LE MIE FOTO
+  ═════════════════════════════════════════════════════════════════ -->
+  <div id="panel-gallery" class="tab-panel hidden">
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="text-xl font-black text-gray-900 gm-text-xl">Le tue Foto (12)</h2>
+      <div class="flex gap-3">
+        <select class="gm-input text-sm border-2 border-gray-200 rounded-xl px-4 py-2 gm-text-base">
+          <option>Tutte</option><option>Attive</option><option>Bozze</option><option>Vendute</option>
+        </select>
+        <button onclick="switchTab('upload')" class="gm-btn bg-brand-600 text-white text-sm font-bold px-4 py-2 rounded-xl hover:bg-brand-700 gm-text-base">+ Carica</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4" id="gallery-grid">
+      <!-- Generated by JS -->
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       TAB: WALLET
+  ═════════════════════════════════════════════════════════════════ -->
+  <div id="panel-wallet" class="tab-panel hidden">
+    <div class="grid lg:grid-cols-3 gap-8">
+
+      <!-- Balance Card -->
+      <div class="lg:col-span-1">
+        <div class="bg-gradient-to-br from-brand-500 to-purple-600 rounded-3xl p-8 text-white shadow-xl gm-card">
+          <p class="text-sm font-medium text-brand-100 gm-text-base">Saldo disponibile</p>
+          <div class="text-5xl font-black mt-2 gm-text-4xl" id="wallet-balance">€47,85</div>
+          <p class="text-xs text-brand-200 mt-1 gm-text-sm">Aggiornato ora</p>
+
+          <div class="mt-8 space-y-3">
+            <button onclick="openWithdrawModal()"
+                    class="gm-btn btn-ripple w-full bg-white text-brand-700 font-bold py-3 px-6 rounded-2xl text-sm hover:bg-brand-50 transition gm-text-base">
+              🏦 Invia alla mia Banca
+            </button>
+            <button class="gm-btn btn-ripple w-full bg-white/20 text-white font-bold py-3 px-6 rounded-2xl text-sm hover:bg-white/30 transition gm-text-base">
+              🛍️ Usa per Acquistare
+            </button>
+          </div>
+        </div>
+
+        <!-- Fee explanation -->
+        <div class="mt-4 bg-gray-50 rounded-2xl p-5 border border-gray-100 gm-card">
+          <h4 class="font-bold text-gray-900 text-sm gm-text-base mb-3">Come funziona</h4>
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs gm-text-sm">
+              <span class="text-gray-500">Prezzo vendita</span>
+              <span class="font-semibold">€10,00</span>
+            </div>
+            <div class="flex justify-between text-xs gm-text-sm text-red-500">
+              <span>Commissione piattaforma (15%)</span>
+              <span class="font-semibold">−€1,50</span>
+            </div>
+            <div class="border-t border-gray-200 pt-2 flex justify-between text-sm gm-text-base text-green-600 font-bold">
+              <span>Tu ricevi</span>
+              <span>€8,50</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Movements -->
+      <div class="lg:col-span-2">
+        <h2 class="text-xl font-black text-gray-900 mb-5 gm-text-xl">Movimenti</h2>
+        <div class="space-y-3" id="movements-list">
+          <!-- Generated by JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════════
+       TAB: ORDINI
+  ═════════════════════════════════════════════════════════════════ -->
+  <div id="panel-orders" class="tab-panel hidden">
+    <h2 class="text-xl font-black text-gray-900 mb-6 gm-text-xl">Ordini Recenti</h2>
+    <div class="space-y-4" id="orders-list">
+      <!-- Generated by JS -->
+    </div>
+  </div>
+
+</main>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     WITHDRAW MODAL
+════════════════════════════════════════════════════════════════════ -->
+<div id="withdraw-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this)closeWithdrawModal()">
+  <div class="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl gm-card">
+    <div class="flex items-center justify-between mb-6">
+      <h3 class="text-xl font-black text-gray-900 gm-text-xl">🏦 Preleva dal Wallet</h3>
+      <button onclick="closeWithdrawModal()" class="text-gray-400 hover:text-gray-900 gm-btn text-2xl leading-none">&times;</button>
+    </div>
+
+    <div class="bg-green-50 rounded-2xl p-4 mb-6 gm-card">
+      <p class="text-sm text-green-700 gm-text-base">Saldo disponibile: <strong id="modal-balance" class="text-lg gm-text-xl">€47,85</strong></p>
+    </div>
+
+    <label class="block text-sm font-semibold text-gray-700 mb-2 gm-text-base">Quanto vuoi prelevare?</label>
+    <div class="relative mb-4">
+      <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold text-xl gm-text-xl">€</span>
+      <input id="withdraw-amount" type="number" min="5" step="5" placeholder="0,00"
+             class="gm-input w-full border-2 border-gray-200 rounded-2xl pl-10 pr-4 py-4 text-xl font-bold focus:outline-none focus:border-brand-500 transition gm-text-xl" />
+    </div>
+
+    <!-- Quick amount buttons -->
+    <div class="flex gap-2 mb-6">
+      <button onclick="setWithdrawAmount(10)"  class="gm-btn flex-1 border-2 border-gray-200 rounded-xl py-2 text-sm font-bold hover:border-brand-500 hover:text-brand-600 transition gm-text-base">€10</button>
+      <button onclick="setWithdrawAmount(25)"  class="gm-btn flex-1 border-2 border-gray-200 rounded-xl py-2 text-sm font-bold hover:border-brand-500 hover:text-brand-600 transition gm-text-base">€25</button>
+      <button onclick="setWithdrawAmount(47.85)" class="gm-btn flex-1 border-2 border-gray-200 rounded-xl py-2 text-sm font-bold hover:border-brand-500 hover:text-brand-600 transition gm-text-base">Tutto</button>
+    </div>
+
+    <button onclick="confirmWithdraw()" class="gm-btn btn-ripple w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-4 rounded-2xl text-base transition gm-text-lg">
+      Conferma Prelievo
+    </button>
+    <p class="text-xs text-gray-400 text-center mt-3 gm-text-sm">I fondi arrivano sul conto in 1-3 giorni lavorativi</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     SCRIPTS
+════════════════════════════════════════════════════════════════════ -->
+<script src="js/ai-simulator.js"></script>
+<script src="js/voice-recorder.js"></script>
+<script src="js/wallet.js"></script>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════
+   APP STATE
+══════════════════════════════════════════════════════════════════ */
+let grandmaMode   = false;
+let isRecording   = false;
+let selectedFile  = null;
+let suggestedPrice = null;
+
+/* ══════════════════════════════════════════════════════════════════
+   GRANDMA MODE
+══════════════════════════════════════════════════════════════════ */
+function toggleGrandmaMode() {
+  grandmaMode = !grandmaMode;
+  document.body.classList.toggle('grandma-mode', grandmaMode);
+
+  const track = document.getElementById('gm-track');
+  const thumb = document.getElementById('gm-thumb');
+  const banner = document.getElementById('gm-banner');
+
+  if (grandmaMode) {
+    track.style.backgroundColor = '#7c3aed';
+    thumb.style.transform = 'translateX(1.25rem)';
+    banner.classList.remove('hidden');
+    showToast('👵 Modalità Nonna attivata! Tutto più grande.', 'success');
+  } else {
+    track.style.backgroundColor = '#d1d5db';
+    thumb.style.transform = 'translateX(0)';
+    banner.classList.add('hidden');
+    showToast('Modalità standard ripristinata.', 'info');
+  }
+  localStorage.setItem('grandmaMode', grandmaMode);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   TAB SWITCHER
+══════════════════════════════════════════════════════════════════ */
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('tab-active'));
+  document.getElementById('panel-' + name).classList.remove('hidden');
+  document.getElementById('tab-' + name).classList.add('tab-active');
+
+  if (name === 'wallet')  renderWallet();
+  if (name === 'gallery') renderGallery();
+  if (name === 'orders')  renderOrders();
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   FILE DROP & SELECT
+══════════════════════════════════════════════════════════════════ */
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.add('drag-over', 'drop-active');
+}
+
+function handleDragLeave(e) {
+  document.getElementById('drop-zone').classList.remove('drag-over', 'drop-active');
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('drop-zone').classList.remove('drag-over', 'drop-active');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) processFile(file);
+}
+
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) processFile(file);
+}
+
+async function processFile(file) {
+  selectedFile = file;
+
+  // Show preview
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('preview-img').src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+
+  document.getElementById('drop-empty').classList.add('hidden');
+  document.getElementById('drop-preview').classList.add('hidden');
+  document.getElementById('ai-analyzing').classList.remove('hidden');
+
+  // Animate progress bar
+  await animateProgress(['Lettura immagine...', 'Analisi AI in corso...', 'Generazione tag...', 'Ottimizzazione SEO...']);
+
+  // Call AI
+  const result = await AI.analyzeImage(file);
+
+  // Fill form
+  applyAIResult(result);
+
+  // Show preview + watermark badge
+  document.getElementById('ai-analyzing').classList.add('hidden');
+  document.getElementById('drop-preview').classList.remove('hidden');
+  document.getElementById('watermark-badge').classList.remove('hidden');
+
+  // Show AI result banner
+  const banner = document.getElementById('ai-result-banner');
+  banner.classList.remove('hidden');
+  document.getElementById('confidence-bar').style.width = Math.round(result.confidence * 100) + '%';
+  document.getElementById('confidence-pct').textContent = Math.round(result.confidence * 100) + '%';
+
+  // Enable publish
+  document.getElementById('publish-btn').disabled = false;
+
+  showToast('✨ AI ha analizzato la foto! Controlla i dati.', 'success');
+}
+
+async function animateProgress(steps) {
+  const bar = document.getElementById('ai-progress');
+  const txt = document.getElementById('ai-status-text');
+  const step = 100 / steps.length;
+  for (let i = 0; i < steps.length; i++) {
+    txt.textContent = steps[i];
+    bar.style.width = (step * (i + 1)) + '%';
+    await new Promise(r => setTimeout(r, 500));
+  }
+}
+
+function applyAIResult(result) {
+  if (result.title)       document.getElementById('photo-title').value = result.title;
+  if (result.description) document.getElementById('photo-desc').value  = result.description;
+
+  // Set category select
+  const catSelect = document.getElementById('photo-cat');
+  for (let opt of catSelect.options) {
+    if (opt.text === result.category) { catSelect.value = opt.value || opt.text; break; }
+  }
+
+  // Render tags
+  renderTags(result.tags || []);
+
+  // Price suggestion
+  if (result.suggestedPrice) {
+    suggestedPrice = result.suggestedPrice;
+    document.getElementById('price-suggestion').classList.remove('hidden');
+    document.getElementById('price-suggestion').style.display = 'flex';
+    document.getElementById('suggestion-text').textContent = result.priceReason || `Prezzo consigliato: €${result.suggestedPrice}`;
+  }
+
+  // Show translation badge
+  document.getElementById('desc-lang-badge').classList.remove('hidden');
+}
+
+function renderTags(tags) {
+  const container = document.getElementById('tags-container');
+  document.getElementById('tags-placeholder').classList.add('hidden');
+  container.innerHTML = '';
+
+  tags.forEach(tag => {
+    const chip = document.createElement('span');
+    chip.className = 'inline-flex items-center gap-1 bg-brand-100 text-brand-700 text-xs font-semibold px-3 py-1 rounded-full cursor-pointer hover:bg-red-100 hover:text-red-700 transition gm-text-sm';
+    chip.innerHTML = `${tag} <span onclick="removeTag(this.parentElement)" class="ml-1 opacity-60 hover:opacity-100">×</span>`;
+    container.appendChild(chip);
+  });
+
+  // Add input for custom tags
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = '+ aggiungi tag...';
+  input.className = 'text-xs bg-transparent outline-none text-gray-500 min-w-[6rem] gm-text-sm';
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.value.trim()) {
+      renderTags([...getCurrentTags(), e.target.value.trim()]);
+    }
+  });
+  container.appendChild(input);
+}
+
+function removeTag(chip) { chip.remove(); }
+
+function getCurrentTags() {
+  return [...document.querySelectorAll('#tags-container span[class*="bg-brand"]')]
+    .map(s => s.textContent.replace('×', '').trim());
+}
+
+function resetUpload(e) {
+  e.stopPropagation();
+  selectedFile = null;
+  document.getElementById('drop-empty').classList.remove('hidden');
+  document.getElementById('drop-preview').classList.add('hidden');
+  document.getElementById('ai-result-banner').classList.add('hidden');
+  document.getElementById('price-suggestion').style.display = 'none';
+  document.getElementById('photo-title').value = '';
+  document.getElementById('photo-desc').value = '';
+  renderTags([]);
+  document.getElementById('tags-placeholder').classList.remove('hidden');
+  document.getElementById('publish-btn').disabled = true;
+  document.getElementById('file-input').value = '';
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   VOICE RECORDING
+══════════════════════════════════════════════════════════════════ */
+VoiceRecorder.init({
+  onStart() {
+    isRecording = true;
+    const btn = document.getElementById('mic-btn');
+    btn.classList.add('mic-recording', 'bg-red-600');
+    btn.classList.remove('bg-red-500');
+    btn.innerHTML = '⏹️';
+    document.getElementById('mic-status').textContent = '🔴 Sto ascoltando... (parla ora)';
+    document.getElementById('transcript-box').classList.remove('hidden');
+    document.getElementById('transcript-text').textContent = '...';
+  },
+  async onResult(transcript) {
+    document.getElementById('transcript-text').textContent = `"${transcript}"`;
+    document.getElementById('mic-status').textContent = '⚙️ L\'AI elabora la tua descrizione...';
+
+    const result = await AI.processVoice(transcript);
+    applyAIResult(result);
+
+    const banner = document.getElementById('ai-result-banner');
+    banner.classList.remove('hidden');
+    document.getElementById('publish-btn').disabled = false;
+
+    document.getElementById('mic-status').textContent = '✅ Fatto! Controlla i dati generati.';
+    showToast('🎤 Descrizione vocale elaborata dall\'AI!', 'success');
+  },
+  onError(err) {
+    showToast('Errore microfono: ' + err, 'error');
+    resetMicButton();
+  },
+  onEnd() { resetMicButton(); }
+});
+
+function toggleRecording() {
+  if (isRecording) {
+    VoiceRecorder.stop();
+  } else {
+    VoiceRecorder.start('it-IT');
+  }
+}
+
+function resetMicButton() {
+  isRecording = false;
+  const btn = document.getElementById('mic-btn');
+  btn.classList.remove('mic-recording', 'bg-red-600');
+  btn.classList.add('bg-red-500');
+  btn.innerHTML = '🎤';
+  document.getElementById('mic-status').textContent = 'Premi per parlare';
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   PRICE CALCULATOR
+══════════════════════════════════════════════════════════════════ */
+document.getElementById('price-digital').addEventListener('input', function() {
+  const price = parseFloat(this.value) || 0;
+  const cut = (price * 0.85).toFixed(2);
+  document.getElementById('seller-cut').textContent = '€' + cut.replace('.', ',');
+});
+
+function acceptSuggestedPrice() {
+  if (suggestedPrice) {
+    document.getElementById('price-digital').value = suggestedPrice;
+    document.getElementById('price-digital').dispatchEvent(new Event('input'));
+    showToast('Prezzo suggerito applicato!', 'info');
+  }
+}
+
+function togglePrint(checkbox) {
+  const track = document.getElementById('print-track');
+  const thumb = document.getElementById('print-thumb');
+  const printInput = document.getElementById('price-print');
+  if (checkbox.checked) {
+    track.style.backgroundColor = '#6366f1';
+    thumb.style.transform = 'translateX(1.25rem)';
+    printInput.closest('.grid').querySelector('[for]');
+  } else {
+    track.style.backgroundColor = '#d1d5db';
+    thumb.style.transform = 'translateX(0)';
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   PUBLISH
+══════════════════════════════════════════════════════════════════ */
+async function publishPhoto() {
+  const btn = document.getElementById('publish-btn');
+  const txt = document.getElementById('publish-text');
+
+  if (!document.getElementById('photo-title').value.trim()) {
+    showToast('Aggiungi un titolo prima di pubblicare!', 'error'); return;
+  }
+  if (!document.getElementById('price-digital').value) {
+    showToast('Imposta un prezzo per il file digitale!', 'error'); return;
+  }
+
+  btn.disabled = true;
+  txt.innerHTML = '<svg class="inline w-5 h-5 animate-spin mr-2" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>Pubblicazione in corso...';
+
+  // Simulate API call
+  await new Promise(r => setTimeout(r, 2000));
+
+  txt.innerHTML = '✅ Foto Pubblicata!';
+  btn.classList.remove('bg-brand-600', 'hover:bg-brand-700');
+  btn.classList.add('bg-green-600');
+
+  showToast('🎉 La tua foto è ora in vendita!', 'success');
+
+  setTimeout(() => {
+    resetUpload({ stopPropagation: () => {} });
+    btn.disabled = true;
+    btn.classList.add('bg-brand-600', 'hover:bg-brand-700');
+    btn.classList.remove('bg-green-600');
+    txt.innerHTML = '📤 Pubblica la Foto';
+  }, 3000);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   WALLET RENDER
+══════════════════════════════════════════════════════════════════ */
+function renderWallet() {
+  const movements = Wallet.getMovements();
+  const list = document.getElementById('movements-list');
+  const icons = { sale: '💰', purchase: '🛍️', withdrawal: '🏦', refund: '↩️' };
+  const colors = { sale: 'text-green-600', purchase: 'text-red-500', withdrawal: 'text-blue-600', refund: 'text-yellow-600' };
+
+  list.innerHTML = movements.map(m => `
+    <div class="flex items-center gap-4 bg-white rounded-2xl p-4 border border-gray-100 shadow-sm hover:shadow-md transition gm-card">
+      <div class="w-10 h-10 rounded-full flex items-center justify-center text-xl
+        ${m.type === 'sale' ? 'bg-green-100' : m.type === 'withdrawal' ? 'bg-blue-100' : 'bg-gray-100'}">
+        ${icons[m.type] || '💱'}
+      </div>
+      <div class="flex-1">
+        <p class="text-sm font-semibold text-gray-900 gm-text-base">${m.desc}</p>
+        <p class="text-xs text-gray-400 mt-0.5 gm-text-sm">${formatDate(m.date)}</p>
+      </div>
+      <div class="text-right">
+        <span class="font-bold text-base gm-text-lg ${colors[m.type] || 'text-gray-900'}">
+          ${m.amount > 0 ? '+' : ''}${Wallet.formatCurrency(m.amount)}
+        </span>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   GALLERY RENDER
+══════════════════════════════════════════════════════════════════ */
+const MOCK_PHOTOS = [
+  { id:1, title:'Gatto sul Divano',    price:4.99, views:234, status:'active', emoji:'🐱' },
+  { id:2, title:'Giardino in Fiore',   price:6.99, views:189, status:'active', emoji:'🌸' },
+  { id:3, title:'Skyline al Tramonto', price:12.99,views:456, status:'active', emoji:'🌆' },
+  { id:4, title:'Ritratto Espressivo', price:9.99, views:312, status:'sold',   emoji:'👤' },
+  { id:5, title:'Cibo Mediterraneo',   price:8.99, views:98,  status:'active', emoji:'🍝' },
+  { id:6, title:'Mare d\'Estate',      price:11.99,views:521, status:'active', emoji:'🌊' },
+  { id:7, title:'Bosco in Autunno',    price:7.99, views:167, status:'draft',  emoji:'🍂' },
+  { id:8, title:'Riflessi sul Lago',   price:14.99,views:289, status:'active', emoji:'🏞️' },
+];
+
+function renderGallery() {
+  const grid = document.getElementById('gallery-grid');
+  const statusColors = { active:'bg-green-100 text-green-700', sold:'bg-gray-100 text-gray-600', draft:'bg-yellow-100 text-yellow-700' };
+  const statusLabels = { active:'Attiva', sold:'Venduta', draft:'Bozza' };
+
+  grid.innerHTML = MOCK_PHOTOS.map(p => `
+    <div class="photo-card bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-lg transition gm-card">
+      <div class="relative bg-gradient-to-br from-gray-100 to-gray-200 h-40 flex items-center justify-center text-6xl">
+        ${p.emoji}
+        <div class="photo-overlay absolute inset-0 bg-black/50 opacity-0 flex items-center justify-center gap-2">
+          <button class="gm-btn bg-white text-gray-900 text-xs font-bold px-3 py-1.5 rounded-lg gm-text-sm">Modifica</button>
+          <button class="gm-btn bg-red-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg gm-text-sm">Elimina</button>
+        </div>
+        <div class="absolute top-2 left-2 ${statusColors[p.status]} text-xs font-semibold px-2 py-1 rounded-full gm-text-sm">${statusLabels[p.status]}</div>
+        <div class="absolute bottom-2 right-2 bg-black/60 text-white text-xs px-2 py-0.5 rounded-full gm-text-sm">👁 ${p.views}</div>
+      </div>
+      <div class="p-3">
+        <p class="font-semibold text-gray-900 text-sm truncate gm-text-base">${p.title}</p>
+        <p class="text-brand-600 font-bold text-sm mt-1 gm-text-base">€${p.price.toFixed(2).replace('.',',')}</p>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   ORDERS RENDER
+══════════════════════════════════════════════════════════════════ */
+const MOCK_ORDERS = [
+  { id:'ORD-001', photo:'Gatto sul Divano',    buyer:'Luca R.',     type:'Digitale', amount:4.99,  date:'2024-01-15', status:'completed' },
+  { id:'ORD-002', photo:'Giardino in Fiore',   buyer:'Sarah M.',    type:'Digitale', amount:6.99,  date:'2024-01-14', status:'completed' },
+  { id:'ORD-003', photo:'Skyline al Tramonto', buyer:'Johann K.',   type:'Stampa 30×40', amount:24.99, date:'2024-01-13', status:'printing' },
+  { id:'ORD-004', photo:'Ritratto Espressivo', buyer:'Emma T.',     type:'Digitale', amount:9.99,  date:'2024-01-12', status:'completed' },
+  { id:'ORD-005', photo:'Mare d\'Estate',      buyer:'Carlos M.',   type:'Stampa 50×70', amount:34.99, date:'2024-01-10', status:'shipped' },
+];
+
+function renderOrders() {
+  const list = document.getElementById('orders-list');
+  const statusCfg = {
+    completed: { color:'bg-green-100 text-green-700', label:'Completato', icon:'✅' },
+    printing:  { color:'bg-yellow-100 text-yellow-700', label:'In stampa', icon:'🖨️' },
+    shipped:   { color:'bg-blue-100 text-blue-700', label:'Spedito', icon:'📦' },
+  };
+
+  list.innerHTML = MOCK_ORDERS.map(o => {
+    const s = statusCfg[o.status];
+    return `
+    <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4 gm-card">
+      <div class="flex-1">
+        <div class="flex items-center gap-3 mb-1">
+          <span class="text-xs font-mono text-gray-400 gm-text-sm">${o.id}</span>
+          <span class="${s.color} text-xs font-semibold px-2 py-0.5 rounded-full gm-text-sm">${s.icon} ${s.label}</span>
+        </div>
+        <p class="font-bold text-gray-900 gm-text-base">${o.photo}</p>
+        <p class="text-sm text-gray-500 gm-text-base">👤 ${o.buyer} · ${o.type} · ${formatDate(o.date)}</p>
+      </div>
+      <div class="text-right">
+        <div class="text-xl font-black text-green-600 gm-text-xl">+€${(o.amount * 0.85).toFixed(2).replace('.',',')}</div>
+        <div class="text-xs text-gray-400 gm-text-sm">Totale: €${o.amount.toFixed(2).replace('.',',')}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   WITHDRAW MODAL
+══════════════════════════════════════════════════════════════════ */
+function openWithdrawModal() {
+  document.getElementById('withdraw-modal').style.display = 'flex';
+  document.getElementById('modal-balance').textContent = Wallet.formatCurrency(Wallet.getBalance());
+}
+
+function closeWithdrawModal() {
+  document.getElementById('withdraw-modal').style.display = 'none';
+}
+
+function setWithdrawAmount(amount) {
+  document.getElementById('withdraw-amount').value = amount;
+}
+
+async function confirmWithdraw() {
+  const amount = parseFloat(document.getElementById('withdraw-amount').value);
+  if (!amount || amount <= 0) { showToast('Inserisci un importo valido', 'error'); return; }
+
+  const btn = event.target;
+  btn.textContent = 'Elaborazione...';
+  btn.disabled = true;
+
+  try {
+    const result = await Wallet.requestWithdrawal(amount);
+    closeWithdrawModal();
+    document.getElementById('wallet-balance').textContent = Wallet.formatCurrency(result.newBalance);
+    document.getElementById('stat-balance').textContent = Wallet.formatCurrency(result.newBalance);
+    showToast(`🏦 Prelievo di ${Wallet.formatCurrency(amount)} inviato!`, 'success');
+    renderWallet();
+  } catch (err) {
+    showToast(err.message, 'error');
+    btn.textContent = 'Conferma Prelievo';
+    btn.disabled = false;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   TOAST SYSTEM
+══════════════════════════════════════════════════════════════════ */
+function showToast(message, type = 'info') {
+  const colors = {
+    success: 'bg-green-600',
+    error:   'bg-red-600',
+    info:    'bg-brand-600',
+    warning: 'bg-amber-600'
+  };
+  const toast = document.createElement('div');
+  toast.className = `toast-enter ${colors[type]} text-white px-5 py-3 rounded-2xl shadow-xl text-sm font-semibold max-w-xs gm-text-base`;
+  toast.textContent = message;
+
+  const container = document.getElementById('toast-container');
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.classList.remove('toast-enter');
+    toast.classList.add('toast-exit');
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   UTILS
+══════════════════════════════════════════════════════════════════ */
+function formatDate(dateStr) {
+  return new Date(dateStr).toLocaleDateString('it-IT', { day:'numeric', month:'long', year:'numeric' });
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════════════════════════ */
+(function init() {
+  // Restore grandma mode preference
+  if (localStorage.getItem('grandmaMode') === 'true') toggleGrandmaMode();
+
+  // Init wallet balance display
+  document.getElementById('wallet-balance').textContent = Wallet.formatCurrency(Wallet.getBalance());
+  document.getElementById('stat-balance').textContent   = Wallet.formatCurrency(Wallet.getBalance());
+})();
+</script>
+
+</body>
+</html>
